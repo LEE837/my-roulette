@@ -1,0 +1,338 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6757e8">
+<title>MY ROULETTE</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#f5f5fb;color:#24243a;
+ font-family:Arial,sans-serif;padding:22px 14px;
+}
+main{max-width:680px;margin:auto}
+header{text-align:center;margin:12px 0 25px}
+h1{font-size:30px;margin:8px}
+.sub{color:#888;font-size:13px}
+.card{
+ background:white;border-radius:18px;padding:18px;
+ margin-bottom:15px;box-shadow:0 4px 18px #25204b0b;
+}
+h2{font-size:17px;margin:0 0 14px}
+input{
+ width:100%;padding:13px;border:1px solid #ddd;
+ border-radius:10px;font-size:15px;margin:5px 0;
+}
+button{
+ border:0;border-radius:10px;padding:12px 15px;
+ background:#6757e8;color:white;font-size:14px;
+ font-weight:bold;cursor:pointer;margin:4px 2px;
+}
+button.gray{background:#ededf5;color:#444}
+button.red{background:#fff0f0;color:#d44}
+button:disabled{opacity:.5}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.row button{flex:1}
+#items{line-height:1.7;color:#555;font-size:14px}
+.saved{
+ display:flex;justify-content:space-between;
+ align-items:center;border-bottom:1px solid #eee;
+ padding:12px 0;gap:8px;
+}
+.saved:last-child{border:0}
+.saved button{margin:2px;padding:9px}
+canvas{
+ display:block;width:min(100%,380px);height:auto;
+ margin:12px auto;
+}
+#result{text-align:center;font-size:21px;min-height:30px}
+.small{font-size:12px;color:#888;line-height:1.6}
+#shareNotice{
+ display:none;background:#eef9f0;padding:12px;
+ border-radius:10px;color:#23733c;margin-bottom:12px;
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <h1>🎡 MY ROULETTE</h1>
+ <div class="sub">나만의 룰렛을 만들고 저장하세요</div>
+</header>
+
+<div id="shareNotice">
+ 공유받은 룰렛이에요. 내 목록에 저장해서 사용할 수 있어요.
+</div>
+
+<section class="card">
+ <h2>🎨 룰렛 만들기</h2>
+ <input id="name" placeholder="룰렛 이름 (예: 점심 메뉴)">
+ <input id="entry" placeholder="항목 입력 (예: 치킨)">
+ <div class="row">
+  <button onclick="addItem()">항목 추가</button>
+  <button class="gray" onclick="clearItems()">초기화</button>
+ </div>
+ <div id="items">항목이 없습니다.</div>
+ <div class="row">
+  <button onclick="saveWheel()">룰렛 저장</button>
+  <button class="gray" onclick="shareWheel()">링크 공유</button>
+ </div>
+</section>
+
+<section class="card">
+ <h2>🎯 룰렛 돌리기</h2>
+ <canvas id="wheel" width="500" height="500"></canvas>
+ <div id="result">룰렛을 만들어 보세요!</div>
+ <button style="width:100%;padding:16px"
+ onclick="spin()">🎡 룰렛 돌리기!</button>
+</section>
+
+<section class="card">
+ <h2>📚 내 룰렛 보관함</h2>
+ <div id="saved">저장된 룰렛이 없습니다.</div>
+ <p class="small">
+ 룰렛은 현재 사용 중인 브라우저에 저장됩니다.
+ </p>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$("wheel");
+const ctx=canvas.getContext("2d");
+
+let items=[];
+let wheels=[];
+let currentId=null;
+let angle=0;
+let spinning=false;
+
+function renderItems(){
+ $("items").innerHTML=items.length
+ ? items.map((x,i)=>
+ `<div>• ${escapeHTML(x)}
+ <button class="red" onclick="removeItem(${i})">삭제</button></div>`
+ ).join("")
+ : "항목이 없습니다.";
+ draw();
+}
+
+function escapeHTML(s){
+ return s.replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function addItem(){
+ const v=$("entry").value.trim();
+ if(!v)return;
+ if(items.length>=50){alert("항목은 최대 50개까지 가능합니다.");return;}
+ items.push(v);
+ $("entry").value="";
+ renderItems();
+}
+
+$("entry").addEventListener("keydown",e=>{
+ if(e.key==="Enter")addItem();
+});
+
+function removeItem(i){
+ items.splice(i,1);
+ renderItems();
+}
+
+function clearItems(){
+ items=[];
+ renderItems();
+ $("result").textContent="항목을 입력해 주세요.";
+}
+
+function draw(){
+ ctx.clearRect(0,0,500,500);
+ if(!items.length)return;
+ const arc=Math.PI*2/items.length;
+ const colors=["#FF8A9B","#FFC66D","#76C9B4",
+ "#79A9F5","#B69BF2","#F29DCB"];
+
+ items.forEach((item,i)=>{
+  const start=angle+i*arc;
+  ctx.beginPath();
+  ctx.moveTo(250,250);
+  ctx.arc(250,250,230,start,start+arc);
+  ctx.closePath();
+  ctx.fillStyle=colors[i%colors.length];
+  ctx.fill();
+  ctx.strokeStyle="white";
+  ctx.lineWidth=4;
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(250,250);
+  ctx.rotate(start+arc/2);
+  ctx.fillStyle="#24243a";
+  ctx.font="bold 18px sans-serif";
+  ctx.textAlign="right";
+  ctx.fillText(item.length>13?item.slice(0,12)+"…":item,195,6);
+  ctx.restore();
+ });
+ ctx.beginPath();
+ ctx.arc(250,250,18,0,Math.PI*2);
+ ctx.fillStyle="white";
+ ctx.fill();
+ ctx.beginPath();
+ ctx.moveTo(250,4);
+ ctx.lineTo(233,36);
+ ctx.lineTo(267,36);
+ ctx.closePath();
+ ctx.fillStyle="#292442";
+ ctx.fill();
+}
+
+function spin(){
+ if(spinning)return;
+ if(items.length<2){
+  alert("룰렛 항목을 2개 이상 입력해 주세요.");
+  return;
+ }
+ spinning=true;
+ $("result").textContent="돌아가는 중...";
+ const start=angle;
+ const end=start+Math.PI*2*(5+Math.random()*5);
+ const begin=performance.now();
+ const duration=4000;
+
+ function animate(now){
+  const t=Math.min((now-begin)/duration,1);
+  angle=start+(end-start)*(1-Math.pow(1-t,4));
+  draw();
+  if(t<1){
+   requestAnimationFrame(animate);
+  }else{
+   spinning=false;
+   const arc=Math.PI*2/items.length;
+   const pointer=((Math.PI*1.5-angle)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+   const index=Math.floor(pointer/arc);
+   $("result").textContent="🎉 당첨: "+items[index];
+  }
+ }
+ requestAnimationFrame(animate);
+}
+
+function saveWheel(){
+ const name=$("name").value.trim();
+ if(!name||items.length<2){
+  alert("룰렛 이름과 2개 이상의 항목을 입력해 주세요.");
+  return;
+ }
+ const id=currentId||crypto.randomUUID();
+ const wheel={id,name,items:[...items]};
+ const index=wheels.findIndex(w=>w.id===id);
+ if(index>=0)wheels[index]=wheel;
+ else wheels.push(wheel);
+ currentId=id;
+ persist();
+ renderSaved();
+ alert("룰렛을 저장했어요!");
+}
+
+function persist(){
+ localStorage.setItem("myRoulette",JSON.stringify(wheels));
+}
+
+function renderSaved(){
+ $("saved").innerHTML=wheels.length?wheels.map(w=>
+ `<div class="saved">
+ <strong>${escapeHTML(w.name)}</strong>
+ <span>
+ <button onclick="loadWheel('${w.id}')">열기</button>
+ <button class="red" onclick="deleteWheel('${w.id}')">삭제</button>
+ </span></div>`
+ ).join(""):"저장된 룰렛이 없습니다.";
+}
+
+function loadWheel(id){
+ const w=wheels.find(x=>x.id===id);
+ if(!w)return;
+ currentId=w.id;
+ $("name").value=w.name;
+ items=[...w.items];
+ $("result").textContent="룰렛을 돌려보세요!";
+ renderItems();
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function deleteWheel(id){
+ if(!confirm("이 룰렛을 삭제할까요?"))return;
+ wheels=wheels.filter(w=>w.id!==id);
+ if(currentId===id){
+  currentId=null;items=[];$("name").value="";
+  renderItems();
+ }
+ persist();
+ renderSaved();
+}
+
+function encodeShare(data){
+ const bytes=new TextEncoder().encode(JSON.stringify(data));
+ let binary="";
+ bytes.forEach(b=>binary+=String.fromCharCode(b));
+ return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+
+function decodeShare(str){
+ const base=str.replace(/-/g,"+").replace(/_/g,"/");
+ const binary=atob(base);
+ const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+ return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+async function shareWheel(){
+ if(!items.length||items.length<2){
+  alert("공유할 룰렛 항목을 2개 이상 입력해 주세요.");
+  return;
+ }
+ const data={name:$("name").value||"공유 룰렛",items};
+ const url=location.href.split("#")[0]+"#share="+encodeShare(data);
+ try{
+  await navigator.clipboard.writeText(url);
+  alert("공유 링크를 복사했어요!");
+ }catch(e){
+  prompt("아래 링크를 복사하세요.",url);
+ }
+}
+
+function loadShared(){
+ const hash=location.hash;
+ if(!hash.startsWith("#share="))return;
+ try{
+  const data=decodeShare(hash.slice(7));
+  if(!data.name||!Array.isArray(data.items)||
+    data.items.length<2||data.items.length>50||
+    data.items.some(x=>typeof x!=="string"||x.length>100)){
+    throw new Error("invalid");
+  }
+  $("name").value=data.name;
+  items=data.items;
+  currentId=null;
+  $("shareNotice").style.display="block";
+  $("result").textContent="공유받은 룰렛입니다!";
+  renderItems();
+ }catch(e){
+  alert("공유 링크가 올바르지 않아요.");
+ }
+}
+
+try{
+ wheels=JSON.parse(localStorage.getItem("myRoulette")||"[]");
+ if(!Array.isArray(wheels))wheels=[];
+}catch(e){wheels=[];}
+
+renderSaved();
+loadShared();
+renderItems();
+</script>
+</body>
+</html>
